@@ -58,7 +58,11 @@
       "beatQuickRank": 5,
       "stage2Margin": 0.5,
       "note": "[assumed] up to stage1Extra recipes between maxCookMins and exceptionMaxMins join stage 1 if their protein score (time ignored) matches the beatQuickRank-th best quick recipe. In stage 2 they fill the 4 if too few quick recipes survive; otherwise at most one replaces the weakest pick, only with no target misses and a nutrition penalty at least stage2Margin lower."
-    }
+    },
+    "excludeRecipes": [
+      "Sole With Maître D’Hôtel Butter & Cheesy Crushed Potatoes"
+    ],
+    "excludeRecipes_note": "[user-set] recipes tried and not liked; exact titles, matched ignoring case and apostrophe style"
   },
   "hardDrop": {
     "ingredientTerms": [

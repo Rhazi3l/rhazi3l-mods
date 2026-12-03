@@ -80,6 +80,10 @@ def exempt(term, line):
     return any(re.search(rf"\b{re.escape(w)}\b", line, re.I) for w in EXEMPT.get(term, []))
 
 
+def norm(title):
+    return re.sub(r"[’‘`]", "'", title).strip().lower()
+
+
 def has(term, text):
     return bool(term_regex(term).search(text))
 
@@ -124,6 +128,8 @@ def stage1(date, run):
             skipped["no 2-portion option"] += 1
         elif r["mins"] > s1["exceptionMaxMins"]:
             skipped["over max time"] += 1
+        elif norm(r["title"]) in {norm(t) for t in s1.get("excludeRecipes", [])}:
+            skipped["not liked"] += 1
         elif r["dietary"] & set(s1["excludeDietaryTags"]):
             skipped["dietary tag"] += 1
         else:

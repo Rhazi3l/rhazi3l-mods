@@ -24,7 +24,7 @@ Let `DIR` be the folder holding this SKILL.md. Outputs go to `~/.local/share/gou
 
 ## Rules
 
-- Use exact recipe names.
+- Use exact recipe names. Recipes the user has tried and disliked go in `stage1.excludeRecipes` and are skipped.
 - Prawn is the only hard drop. Everything else flagged is a judgement call. `flagOnly.exemptLines` skips a term on named lines (hoisin is never flagged for beans).
 - The bloating watchlist only highlights. It never filters or re-ranks, so the user can spot patterns.
 - Heat is a soft penalty and surcharge is flag-only.

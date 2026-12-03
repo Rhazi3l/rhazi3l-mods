@@ -137,5 +137,10 @@ class Olive(unittest.TestCase):
         self.assertFalse(g.has("olive", "water, extra virgin olive oil, salt"))
 
 
+class Norm(unittest.TestCase):
+    def test_apostrophes_and_case(self):
+        self.assertEqual(g.norm("Sole With Maître D’Hôtel Butter "), g.norm("sole with maître d'hôtel butter"))
+
+
 if __name__ == "__main__":
     unittest.main()
