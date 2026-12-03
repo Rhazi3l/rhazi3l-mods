@@ -32,6 +32,7 @@ TARGETS = PREFS["targetsPerPortion"]
 W = PREFS["weights"]
 FLAG_TERMS = PREFS["flagOnly"]["terms"]
 DROP_TERMS = PREFS["hardDrop"]["ingredientTerms"]
+EXEMPT = PREFS["flagOnly"].get("exemptLines", {})
 
 # First match wins, so bacon and sausage come last ("Chicken, Bacon & ..." is chicken).
 PROTEINS = [(w, k) for k, ws in [
@@ -71,6 +72,10 @@ def term_regex(term):
 
 def val(a, key):
     return a["nutrition"].get(key) or 0
+
+
+def exempt(term, line):
+    return any(re.search(rf"\b{re.escape(w)}\b", line, re.I) for w in EXEMPT.get(term, []))
 
 
 def has(term, text):
@@ -180,7 +185,7 @@ def analyse(r, d):
     for ln in lines:
         blob = f"{ln['text']} {ln['sub']}"
         dropped += [ln["text"] for t in DROP_TERMS if has(t, blob)]
-        for t in (t for t in FLAG_TERMS if has(t, blob)):
+        for t in (t for t in FLAG_TERMS if has(t, blob) and not exempt(t, ln["text"])):
             form = ("condiment-like" if CONDIMENT.search(ln["text"])
                     else "compound-mix" if len(ln["sub"]) > 120 or re.search(r"\(\d+g\) x \d", ln["text"])
                     else "whole-food line")

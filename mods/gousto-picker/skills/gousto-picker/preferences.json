@@ -74,7 +74,8 @@
       "cucumber",
       "apple",
       "banana",
-      "chickpea"
+      "chickpea",
+      "pulse beans"
     ],
     "stage1": "title match raises a flag only",
     "stage2": "ingredient line match, then usage verdict",
@@ -91,7 +92,13 @@
       ],
       "structuralExcludedFromTop10": true,
       "listExcludedForOverride": true
-    }
+    },
+    "exemptLines": {
+      "pulse beans": [
+        "hoisin"
+      ]
+    },
+    "exemptLines_note": "[user-set] a term is not flagged on an ingredient line whose name contains one of these words (hoisin contains cannellini beans in its miso paste; hoisin is fine)"
   },
   "spice": {
     "mode": "soft-penalty",

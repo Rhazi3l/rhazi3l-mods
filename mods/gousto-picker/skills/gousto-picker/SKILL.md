@@ -25,7 +25,7 @@ Let `DIR` be the folder holding this SKILL.md. Outputs go to `~/.local/share/gou
 ## Rules
 
 - Use exact recipe names.
-- Prawn is the only hard drop. Everything else flagged is a judgement call.
+- Prawn is the only hard drop. Everything else flagged is a judgement call. `flagOnly.exemptLines` skips a term on named lines (hoisin is never flagged for beans).
 - The bloating watchlist only highlights. It never filters or re-ranks, so the user can spot patterns.
 - Heat is a soft penalty and surcharge is flag-only.
 - Cook time: the shortlist and proposed 4 come from recipes of 30 min or less (`stage1.maxCookMins`). Recipes up to 44 min appear in a separate "only if worth it" table. One enters the 4 only when too few quick recipes survive, or when it has no target misses and clearly better nutrition than the weakest pick (`stage1.exceptions`); at most one per week. Gousto gives one 2-portion cook time per recipe, which the script uses.

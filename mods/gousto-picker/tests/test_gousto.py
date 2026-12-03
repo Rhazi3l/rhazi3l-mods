@@ -122,5 +122,12 @@ class OverTime(unittest.TestCase):
         self.assertEqual(g.penalty({**a, "mins": 40}, timed=False), g.penalty({**a, "mins": 10}, timed=False))
 
 
+class Exempt(unittest.TestCase):
+    def test_hoisin_exempt_from_pulse_beans(self):
+        self.assertTrue(g.exempt("pulse beans", "Hoisin sauce (40g)"))
+        self.assertFalse(g.exempt("pulse beans", "Kidney beans (1 tin)"))
+        self.assertFalse(g.exempt("red wine", "Hoisin sauce (40g)"))
+
+
 if __name__ == "__main__":
     unittest.main()
