@@ -115,23 +115,31 @@ def stage1(date, run):
             missing.append(r["title"])
         elif PREFS["plan"]["requireTwoPortionOption"] and not r["available"]:
             skipped["no 2-portion option"] += 1
-        elif r["mins"] > s1["maxCookMins"]:
+        elif r["mins"] > s1["exceptionMaxMins"]:
             skipped["over max time"] += 1
         elif r["dietary"] & set(s1["excludeDietaryTags"]):
             skipped["dietary tag"] += 1
         else:
-            r["score"] = round(r["protein"] / r["kcal"] * 100 - max(0, pmin - r["protein"]) * W["proteinShortfallStage1"]
-                           - r["mins"] * W["speedStage1"]
-                           - max(0, r["mins"] - s1["preferredMaxMins"]) * W["overPreferredStage1"], 2)
+            r["nutriScore"] = r["protein"] / r["kcal"] * 100 - max(0, pmin - r["protein"]) * W["proteinShortfallStage1"]
+            r["score"] = round(r["nutriScore"] - r["mins"] * W["speedStage1"], 2)
+            r["over"] = r["mins"] > s1["maxCookMins"]
             r["flags"] = [t for t in FLAG_TERMS + DROP_TERMS if has(t, r["title"])]
             pool.append(r)
     top, kinds = [], Counter()
-    for r in sorted(pool, key=lambda r: -r["score"]):
+    quick = [r for r in pool if not r["over"]]
+    for r in sorted(quick, key=lambda r: -r["score"]):
         if kinds[r["kind"]] < s1["maxPerProteinType"]:
             kinds[r["kind"]] += 1
             top.append(r)
         if len(top) == PREFS["shortlist"]["stage1"]:
             break
+    # Over-time recipes come along only if their nutrition alone beats the Nth-best quick recipe.
+    ex, bar = s1["exceptions"], sorted((r["nutriScore"] for r in quick), reverse=True)
+    bar = bar[ex["beatQuickRank"] - 1] if len(bar) >= ex["beatQuickRank"] else float("-inf")
+    if len(quick) < PREFS["shortlist"]["final"]:
+        bar = float("-inf")
+    top += sorted((r for r in pool if r["over"] and r["nutriScore"] >= bar),
+                  key=lambda r: -r["nutriScore"])[:ex["stage1Extra"]]
     run.mkdir(parents=True, exist_ok=True)
     saved = [{**r, "dietary": sorted(r["dietary"])} for r in top]
     (run / "stage1.json").write_text(json.dumps(saved, indent=1))
@@ -143,7 +151,8 @@ def stage1(date, run):
     print(f"# Stage 1: {menu['menuTitle']} | {len(rows)} recipes, skipped {dict(skipped)}, pool {len(pool)}\n")
     table(["#", "Recipe", "kcal", "Protein", "Min", "Type", "Surcharge", "Flags"],
           [(n, r["title"], f"{r['kcal']:.0f}", f"{r['protein']:.1f}", f"{r['mins']:.0f}", r["kind"],
-            r["surcharge"] or "", ", ".join(r["flags"])) for n, r in enumerate(top, 1)])
+            r["surcharge"] or "", ", ".join(r["flags"] + ["over time"] * r["over"]))
+           for n, r in enumerate(top, 1)])
     print(f"\nSaved {run / 'stage1.json'}")
 
 
@@ -177,7 +186,7 @@ def analyse(r, d):
                     else "whole-food line")
             flagged.append({"term": t, "line": ln["text"], "form": form, "pantry": ln["pantry"]})
     return {
-        **{k: r[k] for k in ("id", "title", "kind", "mins", "surcharge", "image")},
+        **{k: r[k] for k in ("id", "title", "kind", "mins", "surcharge", "image")}, "over": r.get("over", False),
         "nutrition": {NUTRITION[n["name"].strip()]: num(n["perServing"])
                       for n in d["nutrition"]["list"] if n["name"].strip() in NUTRITION},
         "spice": [t["text"] for t in d["tagGroups"].get("general", []) if t["type"].startswith("spice")],
@@ -186,7 +195,7 @@ def analyse(r, d):
     }
 
 
-def penalty(a):
+def penalty(a, timed=True):
     t = TARGETS
 
     def over(key, limit):
@@ -198,8 +207,7 @@ def penalty(a):
     p += W["fibre"] * max(0, t["fibreG"]["min"] - val(a, "fibre")) / t["fibreG"]["min"]
     p += W["sugar"] * over("sugar", t["sugarsG"]["ideal"])
     p += W["hot"] * any("hot" in s.lower() for s in a["spice"])
-    p += (a["mins"] or 0) / 60 * W["speedStage2"]
-    p += max(0, (a["mins"] or 0) - PREFS["stage1"]["preferredMaxMins"]) / 30 * W["overPreferredStage2"]
+    p += timed * (a["mins"] or 0) / 60 * W["speedStage2"]
     return round(p, 2)
 
 
@@ -218,19 +226,34 @@ def pick_final(ranked, n):
     return sorted(best, key=lambda a: a["penalty"])
 
 
+def with_exception(final, over, n):
+    """Fill short weeks with over-time recipes; otherwise let at most one in if its nutrition is clearly better."""
+    ex = PREFS["stage1"]["exceptions"]
+    over = sorted(over, key=lambda a: a["nutriPenalty"])
+    if len(final) < n:
+        return final + over[:n - len(final)]
+    worst = max(final, key=lambda a: a["nutriPenalty"], default=None)
+    best = next((a for a in over if not a["misses"]), None)
+    if worst and best and best["nutriPenalty"] + ex["stage2Margin"] <= worst["nutriPenalty"]:
+        return sorted([a for a in final if a is not worst] + [best], key=lambda a: a["penalty"])
+    return final
+
+
 def stage2(date, run, verdict_file):
     top = json.loads((run / "stage1.json").read_text())
     verdicts = json.loads(Path(verdict_file).read_text()) if verdict_file else {}
     results = [analyse(r, detail(r, date, run)) for r in top]
     for a in results:
-        a["penalty"], a["misses"] = penalty(a), misses(a)
+        a["penalty"], a["nutriPenalty"], a["misses"] = penalty(a), penalty(a, timed=False), misses(a)
         structural = [k for k, v in verdicts.get(a["title"], {}).items() if v == "structural"]
         a["excluded"] = a["dropReason"] or (f"structural: {', '.join(structural)}" if structural else None)
     ranked = sorted((a for a in results if not a["excluded"]), key=lambda a: a["penalty"])
-    keep = ranked[:PREFS["shortlist"]["stage2"]]
-    final = pick_final(keep, PREFS["shortlist"]["final"])
+    keep = [a for a in ranked if not a["over"]][:PREFS["shortlist"]["stage2"]]
+    over = [a for a in ranked if a["over"]]
+    n = PREFS["shortlist"]["final"]
+    final = with_exception(pick_final(keep, n), over, n)
     out = [a for a in results if a["excluded"]]
-    saved = {"top": keep, "final": [a["title"] for a in final], "excluded": out}
+    saved = {"top": keep, "overTime": over, "final": [a["title"] for a in final], "excluded": out}
     (run / "stage2.json").write_text(json.dumps(saved, indent=1))
     images = run / "images"
     for a in (a for a in results if a["flagged"] and a["image"]):
@@ -243,6 +266,11 @@ def stage2(date, run, verdict_file):
             ", ".join(a["spice"]), ", ".join(a["misses"]),
             "; ".join(f"{f['term']} ({f['line']}, {f['form']})" for f in a["flagged"]),
             "; ".join(f"{g}: {', '.join(v)}" for g, v in a["watchlist"].items())) for n, a in enumerate(keep, 1)])
+    if over:
+        print(f"\n## Over {PREFS['stage1']['maxCookMins']} min, only if worth it\n")
+        table(["Recipe", "Min", "kcal", "Prot", "Nutrition penalty", "Misses"],
+              [(a["title"], f"{a['mins']:.0f}", a["nutrition"].get("kcal"), a["nutrition"].get("protein"),
+                a["nutriPenalty"], ", ".join(a["misses"])) for a in over])
     print("\n## Stage 3: proposed final 4 (before your own review)\n")
     table(["#", "Recipe", "Type", "Min", "Penalty", "Surcharge", "Misses"],
           [(n, a["title"], a["kind"], f"{a['mins']:.0f}", a["penalty"], a["surcharge"] or "", ", ".join(a["misses"]))

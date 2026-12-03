@@ -89,5 +89,38 @@ class Penalty(unittest.TestCase):
         self.assertEqual(g.misses(a), ["sat 5", "protein 25"])
 
 
+def ex(title, nutri, misses=(), pen=None):
+    return {"title": title, "kind": "chicken", "penalty": nutri if pen is None else pen,
+            "nutriPenalty": nutri, "misses": list(misses)}
+
+
+class OverTime(unittest.TestCase):
+    quick = [ex("A", 0.2), ex("B", 0.4), ex("C", 0.6), ex("D", 1.5)]
+
+    def test_fills_short_week(self):
+        out = g.with_exception(self.quick[:2], [ex("Slow", 2.0, ["sat 5"])], 4)
+        self.assertEqual([a["title"] for a in out], ["A", "B", "Slow"])
+
+    def test_amazing_replaces_weakest(self):
+        out = g.with_exception(self.quick, [ex("Slow", 0.1)], 4)
+        self.assertEqual(sorted(a["title"] for a in out), ["A", "B", "C", "Slow"])
+
+    def test_small_gain_not_enough(self):
+        out = g.with_exception(self.quick, [ex("Slow", 1.2)], 4)
+        self.assertNotIn("Slow", [a["title"] for a in out])
+
+    def test_any_miss_blocks(self):
+        out = g.with_exception(self.quick, [ex("Slow", 0.1, ["sugar 11"])], 4)
+        self.assertNotIn("Slow", [a["title"] for a in out])
+
+    def test_at_most_one(self):
+        out = g.with_exception(self.quick, [ex("S1", 0.0), ex("S2", 0.05)], 4)
+        self.assertEqual(sum(a["title"].startswith("S") for a in out), 1)
+
+    def test_penalty_untimed_ignores_minutes(self):
+        a = {"nutrition": {"sat": 1, "salt": 1, "protein": 35, "fibre": 8, "sugar": 5}, "spice": []}
+        self.assertEqual(g.penalty({**a, "mins": 40}, timed=False), g.penalty({**a, "mins": 10}, timed=False))
+
+
 if __name__ == "__main__":
     unittest.main()
