@@ -129,5 +129,13 @@ class Exempt(unittest.TestCase):
         self.assertFalse(g.exempt("red wine", "Hoisin sauce (40g)"))
 
 
+class Olive(unittest.TestCase):
+    def test_olives_not_olive_oil(self):
+        self.assertTrue(g.has("olive", "Pitted Kalamata olives (30g)"))
+        self.assertTrue(g.has("olive", "Olive & Tomato Basa Stew"))
+        self.assertFalse(g.has("olive", "Olive oil (10ml)"))
+        self.assertFalse(g.has("olive", "water, extra virgin olive oil, salt"))
+
+
 if __name__ == "__main__":
     unittest.main()

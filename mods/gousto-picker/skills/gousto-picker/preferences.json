@@ -75,7 +75,8 @@
       "apple",
       "banana",
       "chickpea",
-      "pulse beans"
+      "pulse beans",
+      "olive"
     ],
     "stage1": "title match raises a flag only",
     "stage2": "ingredient line match, then usage verdict",

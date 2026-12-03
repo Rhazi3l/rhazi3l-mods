@@ -67,6 +67,8 @@ def protein_type(title):
 def term_regex(term):
     if term == "pulse beans":
         return re.compile(r"\b(kidney|black|cannellini|butter|haricot|baked|borlotti|pinto|mixed)\s+beans?\b", re.I)
+    if term == "olive":
+        return re.compile(r"\bolives?\b(?!\s+oil)", re.I)
     return re.compile(rf"\b{re.escape(term)}s?\b", re.I)
 
 
